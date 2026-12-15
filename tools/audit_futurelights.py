@@ -33,9 +33,12 @@ if "LAYER1_PITCH_OUTPUT + i" in cpp:
 if "LAYER1_GATE_OUTPUT + i" in cpp:
     for i in range(16):
         widgets.append((f"GATE_{i+1}", 30 + i * 34, 330, 11, "Output"))
+if "LAYER1_ACCENT_OUTPUT + i" in cpp:
+    for i in range(16):
+        widgets.append((f"ACC_{i+1}", 30 + i * 34, 255, 11, "Output"))
 
-if len(widgets) != 89:
-    fail.append(f"widget count {len(widgets)} != 89 (44 params + 10 inputs + 35 outputs)")
+if len(widgets) != 106:
+    fail.append(f"widget count {len(widgets)} != 106 (45 params + 10 inputs + 51 outputs)")
 
 for lab, x, y, r, kind in widgets:
     if x - r < 0 or x + r > W or y - r < 0 or y + r > H:
@@ -48,7 +51,7 @@ for a, b in itertools.combinations(widgets, 2):
 # position-checked by bounds/overlap only, their loop order is y-consistent)
 
 for tok in ["RUN_SWITCH_PARAM", "POSITION_STATUS_PARAM", "MUTE_16_PARAM", "PUSH_EVOLVE_OUTPUT",
-            "rotateRandomShape", "copyBlockTo", "importFd16"[:0] + "copyLayerToBlock", "dataToJson", "advanceLayer", "updatePushSolo"]:
+            "rotateRandomShape", "copyBlockTo", "copyLayerToBlock", "dataToJson", "advanceLayer", "updatePushSolo", "FL_COLUNDI_CENTS", "loadDrumTemplate", "SWING_KNOB_PARAM", "applyChoke", "LAYER1_ACCENT_OUTPUT"]:
     if tok not in cpp:
         fail.append(f"missing token {tok}")
 
@@ -57,7 +60,7 @@ for lab in ["FutureLights", "BPM", "Position", "Layer", "Push Pitch", "PolyP", "
         fail.append(f"SVG label missing {lab}")
 
 man = json.loads((ROOT / "plugin.json").read_text())
-if man.get("version") != "2.0.0" or man.get("slug") != "FutureLights" or len(man.get("modules", [])) != 1:
+if man.get("version") != "2.1.0" or man.get("slug") != "FutureLights" or len(man.get("modules", [])) != 1:
     fail.append(f"manifest {man.get('slug')} {man.get('version')}")
 
 if fail:

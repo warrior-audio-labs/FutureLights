@@ -56,3 +56,21 @@ currently 2).
 ## Licence
 
 GPL-3.0-or-later (see LICENSE).
+
+## v2.1.0 amendment additions (2026-12-15)
+
+- **Colundi scale** (10th scale): the absolute-pitch Colundi set
+  shared with Quant8 (38 degrees from the Tubbutec/colundi.net
+  list); the 16 rows cover degrees ending at the 440 Hz
+  reference (about 148-440 Hz). Rows speak frequencies ("440 Hz")
+  instead of note names.
+- **Score grid fix**: editor/playback step-row orientation
+  corrected to [step][row] with read-then-increment playback
+  (v2.0.0 editor-written grids were transposed; see
+  `docs/FutureLights_Colundi_Drum_Amendment.md`).
+- **Drum sequencing**: per-layer Output Mode (Pitch/Gate or
+  Drum: fixed 10 ms triggers, held tuning pitch), Ghost/Accent
+  note levels in Score with a new Accent output row (Ghost 3 V /
+  On 6 V / Accent 10 V), per-layer choke groups (hats choke each
+  other), a global Swing knob, and context-menu drum kit
+  templates (House / Breakbeat / Minimal).

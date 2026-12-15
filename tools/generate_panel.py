@@ -16,7 +16,7 @@ parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{MM_W}mm" height="{MM_
          f'<rect x="0.3" y="0.3" width="{MM_W - 0.6:.1f}" height="{MM_H - 0.6:.1f}" fill="none" stroke="#4a5560"/>',
          text(PX_W / 2, 14, "FutureLights", size=4, bold=True, fill="#f0f0f0")]
 
-for x, lab in [(40, "Run"), (95, "BPM"), (160, "Scale"), (230, "Transp"), (300, "Block"), (360, "Position")]:
+for x, lab in [(40, "Run"), (95, "BPM"), (160, "Scale"), (230, "Transp"), (300, "Block"), (360, "Position"), (430, "Swing")]:
     parts.append(text(x, 18, lab, size=1.9))
 for x, lab in [(60, "Layer"), (140, "Step/Col"), (220, "Row"), (320, "Section"),
                (420, "Push Pitch"), (472, "Push Hold"), (524, "Solo Pitch"), (576, "Solo Int"), (628, "Solo Hold")]:
@@ -29,6 +29,8 @@ parts.append(text(685, 152, "Rec1", size=1.8))
 for x, lab in [(60, "Draw1 P"), (95, "G"), (140, "Draw2 P"), (175, "G"), (230, "Push P"),
                (265, "G"), (320, "Solo P"), (355, "G"), (430, "Clock"), (465, "BlockCV"), (650, "Rec2")]:
     parts.append(text(x, 228, lab, size=1.7))
+for i in range(16):
+    parts.append(text(30 + i * 34, 239, f"A{i+1}", size=1.6))
 for i in range(16):
     parts.append(text(30 + i * 34, 276, f"P{i+1}", size=1.6))
 parts.append(text(600, 276, "PolyP", size=1.7))

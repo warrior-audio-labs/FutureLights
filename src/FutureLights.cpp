@@ -42,8 +42,23 @@ static const ScaleDef FL_SCALES[9] = {
 	{"Chromatic", {0, 1, 2, 3, 4, 5, 6}, 16},
 	{"Okinawa", {0, 4, 5, 7, 11, 0, 0}, 5},
 };
+// Colundi absolute pitches (Tubbutec list from colundi.net, as in
+// Quant8; cents from the 10.8 Hz base, implicit 0 prepended).
+// FutureLights rows 0..15 map to table degrees 13..28 (top row =
+// the 440 Hz reference degree).
+static const float FL_COLUNDI_CENTS[38] = {
+	0.f, 1933.72165f, 1975.19032f, 2818.08037f, 3043.26348f, 3053.18462f, 3235.58833f,
+	3322.40934f, 3530.49603f, 3825.15240f, 3937.54333f, 4018.08037f, 4520.05553f,
+	4530.03723f, 4792.57023f, 5141.00234f, 5227.73258f, 5533.72165f, 5714.15694f,
+	5981.87173f, 6235.67666f, 6270.30249f, 6287.35912f, 6295.82483f, 6308.44628f,
+	6320.97637f, 6325.13300f, 6340.92007f, 6418.08037f, 6449.27462f, 6733.72165f,
+	7039.49833f, 7064.05526f, 7184.40092f, 7562.10026f, 7618.08037f, 7927.15150f,
+	12141.34485f
+};
+static const float FL_COLUNDI_BASE_VOLTS = -4.5984003f; // log2(10.8 / 261.6255653)
 static int flDegreeSemi(int scaleIdx, int degree) {
-	scaleIdx = flClampi(scaleIdx, 0, 8);
+	scaleIdx = flClampi(scaleIdx, 0, 9);
+	if (scaleIdx >= 9) return flClampi(degree, 0, 15); // Colundi handled in cents
 	degree = flClampi(degree, 0, 15);
 	const ScaleDef& s = FL_SCALES[scaleIdx];
 	if (s.count >= 16) return degree;
@@ -69,6 +84,7 @@ struct FutureLights;
 // Pool field kinds (editor pool formatting + load/store mapping).
 enum PoolField {
 	FL_NONE = -1, FL_GATE_MS, FL_LOOPSPEED, FL_OCTAVE, FL_LOOPSTART, FL_LOOPEND,
+	FL_OUTPUTMODE, FL_CHOK, FL_NOTEVAL,
 	FL_POINTIDX, FL_ROWDEG, FL_COL, FL_EVENTIDX, FL_STEP, FL_DURATION,
 	FL_ENTRYCOL, FL_ENTRYROW, FL_NOTEONOFF
 };
@@ -85,6 +101,7 @@ struct FLPoolSelectQuantity : ParamQuantity {
 };
 struct FLPoolSwitchQuantity : ParamQuantity {
 	std::string getDisplayValueString() override;
+	void setDisplayValueString(std::string s) override;
 };
 
 struct FLStepColQuantity : ParamQuantity {
@@ -114,6 +131,7 @@ struct FutureLights : Module {
 		DRAW1_RECORD_PARAM, DRAW2_RECORD_PARAM,
 		PUSH_PITCH_SELECTOR_PARAM, PUSH_HOLD_PARAM,
 		SOLO_PITCH_SELECTOR_PARAM, SOLO_INTERVAL_SELECTOR_PARAM, SOLO_HOLD_PARAM,
+		SWING_KNOB_PARAM,
 		PARAMS_LEN
 	};
 	enum InputId {
@@ -132,6 +150,10 @@ struct FutureLights : Module {
 		LAYER9_GATE_OUTPUT, LAYER10_GATE_OUTPUT, LAYER11_GATE_OUTPUT, LAYER12_GATE_OUTPUT,
 		LAYER13_GATE_OUTPUT, LAYER14_GATE_OUTPUT, LAYER15_GATE_OUTPUT, LAYER16_GATE_OUTPUT,
 		POLY_PITCH_OUTPUT, POLY_GATE_OUTPUT, PUSH_EVOLVE_OUTPUT,
+		LAYER1_ACCENT_OUTPUT, LAYER2_ACCENT_OUTPUT, LAYER3_ACCENT_OUTPUT, LAYER4_ACCENT_OUTPUT,
+		LAYER5_ACCENT_OUTPUT, LAYER6_ACCENT_OUTPUT, LAYER7_ACCENT_OUTPUT, LAYER8_ACCENT_OUTPUT,
+		LAYER9_ACCENT_OUTPUT, LAYER10_ACCENT_OUTPUT, LAYER11_ACCENT_OUTPUT, LAYER12_ACCENT_OUTPUT,
+		LAYER13_ACCENT_OUTPUT, LAYER14_ACCENT_OUTPUT, LAYER15_ACCENT_OUTPUT, LAYER16_ACCENT_OUTPUT,
 		OUTPUTS_LEN
 	};
 	enum LightId { LIGHTS_LEN };
@@ -144,10 +166,12 @@ struct FutureLights : Module {
 		int octave = 0;
 		int loopStart = 1;
 		int loopEnd = 16;
+		int outputMode = 0; // 0 Pitch/Gate, 1 Drum (trigger gates, held tuning pitch)
+		int chokeGroup = 0; // 0 none, 1..3 choke groups
 	};
 	struct BlockData {
 		float tempo = 75.f;
-		bool score[7][16][16] = {};
+		int8_t score[7][16][16] = {}; // [layer][step][row]: 0 off 1 on 2 ghost 3 accent
 		std::vector<RandPoint> randomPts[4];
 		std::vector<DrawEvent> drawEvts[2];
 		int bounceEntry[16] = {};
@@ -185,6 +209,8 @@ struct FutureLights : Module {
 		int recStartStep = 0;
 		int recRow = 0;
 		bool prevGateInput = false;
+		float accentVolts = 6.f; // hit level while gate sounds (ghost 3 / on 6 / accent 10)
+		int swingFlip = 0;
 	};
 	LayerState lstate[16];
 	struct PolyNote { bool active = false; int layer = -1; float pitch = 0.f; int remain = 0; uint64_t started = 0; };
@@ -197,13 +223,30 @@ struct FutureLights : Module {
 	double timeSec = 0.0;
 
 	float paramVal(int id) { return flSan(params[id].getValue()); }
-	int scaleIdx() { return flClampi((int) std::round(paramVal(SCALE_SELECTOR_PARAM)), 0, 8); }
+	int scaleIdx() { return flClampi((int) std::round(paramVal(SCALE_SELECTOR_PARAM)), 0, 9); }
+	bool isColundi() { return scaleIdx() == 9; }
 	int transposeSemi() { return flClampi((int) std::round(paramVal(TRANSPOSE_KNOB_PARAM)), -7, 8); }
 	int rowMidi(int layer, int degree) {
 		int oct = (layer >= 0 && layer < 16) ? layerSet[layer].octave : 0;
 		return 60 + flDegreeSemi(scaleIdx(), degree) + oct * 12 + transposeSemi();
 	}
-	float rowVolts(int layer, int degree) { return (float)(rowMidi(layer, degree) - 60) / 12.f; }
+	float rowVolts(int layer, int degree) {
+		if (isColundi()) {
+			int oct = (layer >= 0 && layer < 16) ? layerSet[layer].octave : 0;
+			float cents = FL_COLUNDI_CENTS[13 + flClampi(degree, 0, 15)];
+			return FL_COLUNDI_BASE_VOLTS + cents / 1200.f + (float) oct + (float) transposeSemi() / 12.f;
+		}
+		return (float)(rowMidi(layer, degree) - 60) / 12.f;
+	}
+	std::string rowName(int layer, int degree) {
+		degree = flClampi(degree, 0, 15);
+		if (isColundi()) {
+			float hz = 261.6255653f * std::pow(2.f, rowVolts(layer, degree));
+			if (!std::isfinite(hz) || hz <= 0.f) hz = 440.f;
+			return hz < 100.f ? string::f("%.1f Hz", (double) hz) : string::f("%.0f Hz", (double) hz);
+		}
+		return flNoteName(rowMidi(layer, degree));
+	}
 
 	int poolField(int layer, int section, int kind, int slot) {
 		if (section == 1) { // Layer Settings
@@ -212,10 +255,12 @@ struct FutureLights : Module {
 			if (kind == 1 && slot == 3) return layer < 7 ? FL_LOOPSTART : FL_NONE;
 			if (kind == 0 && slot == 1) return FL_GATE_MS;
 			if (kind == 0 && slot == 2) return layer < 7 ? FL_LOOPEND : FL_NONE;
+			if (kind == 0 && slot == 3) return FL_CHOK;
+			if (kind == 2) return FL_OUTPUTMODE;
 			return FL_NONE;
 		}
 		// Mode Data (section 0)
-		if (layer < 7) return kind == 2 ? FL_NOTEONOFF : FL_NONE; // Score
+		if (layer < 7) return kind == 2 ? FL_NOTEVAL : FL_NONE; // Score
 		if (layer < 11) { // Random: Step/Column selector = point index, Row selector = point row
 			if (kind == 1 && slot == 3) return FL_COL;
 			return FL_NONE;
@@ -251,7 +296,8 @@ struct FutureLights : Module {
 		{
 			std::vector<std::string> labels;
 			for (auto& s : FL_SCALES) labels.push_back(s.name);
-			configSwitch(SCALE_SELECTOR_PARAM, 0.f, 8.f, 0.f, "Scale", labels);
+			labels.push_back("Colundi");
+			configSwitch(SCALE_SELECTOR_PARAM, 0.f, 9.f, 0.f, "Scale", labels);
 		}
 		configParam(TRANSPOSE_KNOB_PARAM, -7.f, 8.f, 0.f, "Transpose", " semitones");
 		getParamQuantity(TRANSPOSE_KNOB_PARAM)->snapEnabled = true;
@@ -278,7 +324,7 @@ struct FutureLights : Module {
 			getParamQuantity(EDITOR_SELECT_1_PARAM + s - 1)->snapEnabled = true;
 			if (auto* q = dynamic_cast<FLPoolSelectQuantity*>(getParamQuantity(EDITOR_SELECT_1_PARAM + s - 1))) q->slot = s;
 		}
-		configParam<FLPoolSwitchQuantity>(EDITOR_SWITCH_1_PARAM, 0.f, 1.f, 0.f, "Editor Switch");
+		configParam<FLPoolSwitchQuantity>(EDITOR_SWITCH_1_PARAM, 0.f, 3.f, 0.f, "Editor Switch");
 		getParamQuantity(EDITOR_SWITCH_1_PARAM)->snapEnabled = true;
 		for (int k = 1; k <= 7; k++) {
 			configParam<FLPoolKnobQuantity>(EDITOR_KNOB_1_PARAM + k - 1, 0.f, 16.f, 0.f, "Editor Control");
@@ -316,6 +362,9 @@ struct FutureLights : Module {
 		configOutput(POLY_PITCH_OUTPUT, "Poly Pitch Output");
 		configOutput(POLY_GATE_OUTPUT, "Poly Gate Output");
 		configOutput(PUSH_EVOLVE_OUTPUT, "Push Evolve CV Output");
+		for (int i = 0; i < 16; i++)
+			configOutput(LAYER1_ACCENT_OUTPUT + i, string::f("Layer %d Accent Output", i + 1));
+		configParam(SWING_KNOB_PARAM, 0.f, 75.f, 0.f, "Swing", "%");
 
 		for (int l = 0; l < 16; l++) {
 			layerSet[l] = LayerSettings();
@@ -344,12 +393,14 @@ struct FutureLights : Module {
 			params[poolParamId(1, 3)].setValue((float) (ls.loopStart - 1));
 			params[poolParamId(0, 1)].setValue(gateMsToFrac(ls.gateMs));
 			params[poolParamId(0, 2)].setValue((float) ls.loopEnd);
+			params[poolParamId(0, 3)].setValue((float) ls.chokeGroup);
+			params[EDITOR_SWITCH_1_PARAM].setValue((float) ls.outputMode);
 			return;
 		}
 		// Mode Data
 		if (curLayer < 7) {
-			bool on = blocks[curBlock].score[curLayer][flClampi(curRow, 0, 15)][flClampi(curStepCol, 0, 15)];
-			params[EDITOR_SWITCH_1_PARAM].setValue(on ? 1.f : 0.f);
+			int lvl = blocks[curBlock].score[curLayer][flClampi(curStepCol, 0, 15)][flClampi(curRow, 0, 15)];
+			params[EDITOR_SWITCH_1_PARAM].setValue((float) flClampi(lvl, 0, 3));
 		} else if (curLayer < 11) {
 			auto& pts = blocks[curBlock].randomPts[curLayer - 7];
 			int idx = flClampi(curStepCol, 0, 63);
@@ -395,11 +446,13 @@ struct FutureLights : Module {
 				if (ls.loopEnd < ls.loopStart) ls.loopEnd = ls.loopStart;
 			}
 			ls.gateMs = fracToGateMs(paramVal(poolParamId(0, 1)));
+			ls.chokeGroup = flClampi((int) std::round(paramVal(poolParamId(0, 3))), 0, 3);
+			ls.outputMode = paramVal(EDITOR_SWITCH_1_PARAM) > 0.5f ? 1 : 0;
 			return;
 		}
 		if (curLayer < 7) {
-			blocks[curBlock].score[curLayer][flClampi(curRow, 0, 15)][flClampi(curStepCol, 0, 15)] =
-				paramVal(EDITOR_SWITCH_1_PARAM) > 0.5f;
+			blocks[curBlock].score[curLayer][flClampi(curStepCol, 0, 15)][flClampi(curRow, 0, 15)] =
+				(int8_t) flClampi((int) std::round(paramVal(EDITOR_SWITCH_1_PARAM)), 0, 3);
 		} else if (curLayer < 11) {
 			auto& pts = blocks[curBlock].randomPts[curLayer - 7];
 			int idx = flClampi((int) std::round(paramVal(STEP_COLUMN_SELECTOR_PARAM)), 0, 63);
@@ -476,10 +529,11 @@ struct FutureLights : Module {
 			for (int l = 0; l < 7; l++) {
 				json_t* cells = json_array();
 				for (int s = 0; s < 16; s++) for (int r = 0; r < 16; r++)
-					if (blocks[b].score[l][s][r]) {
+					if (blocks[b].score[l][s][r] > 0) {
 						json_t* pair = json_array();
 						json_array_append_new(pair, json_integer(s));
 						json_array_append_new(pair, json_integer(r));
+						json_array_append_new(pair, json_integer(blocks[b].score[l][s][r]));
 						json_array_append_new(cells, pair);
 					}
 				json_array_append_new(scoreB, cells);
@@ -527,6 +581,8 @@ struct FutureLights : Module {
 			json_object_set_new(o, "octave", json_integer(layerSet[l].octave));
 			json_object_set_new(o, "loopStart", json_integer(layerSet[l].loopStart));
 			json_object_set_new(o, "loopEnd", json_integer(layerSet[l].loopEnd));
+			json_object_set_new(o, "outputMode", json_integer(layerSet[l].outputMode));
+			json_object_set_new(o, "chokeGroup", json_integer(layerSet[l].chokeGroup));
 			json_array_append_new(lsJ, o);
 		}
 		json_object_set_new(rootJ, "layerSettings", lsJ);
@@ -561,7 +617,9 @@ struct FutureLights : Module {
 						if (!pair || !json_is_array(pair) || json_array_size(pair) < 2) continue;
 						int s = flClampi((int) json_integer_value(json_array_get(pair, 0)), 0, 15);
 						int r = flClampi((int) json_integer_value(json_array_get(pair, 1)), 0, 15);
-						blocks[b].score[l][s][r] = true;
+						int lvl = json_array_size(pair) >= 3
+							? flClampi((int) std::round(json_number_value(json_array_get(pair, 2))), 0, 3) : 1;
+						blocks[b].score[l][s][r] = (int8_t) lvl;
 					}
 				}
 			}
@@ -625,6 +683,8 @@ struct FutureLights : Module {
 				layerSet[l].loopStart = flClampi((int) std::round(getF("loopStart", 1.f)), 1, 16);
 				layerSet[l].loopEnd = flClampf(getF("loopEnd", 16.f), 1.f, 16.f) < (float) layerSet[l].loopStart
 					? (float) layerSet[l].loopStart : flClampf(getF("loopEnd", 16.f), 1.f, 16.f);
+				layerSet[l].outputMode = getF("outputMode", 0.f) > 0.5f ? 1 : 0;
+				layerSet[l].chokeGroup = flClampi((int) std::round(getF("chokeGroup", 0.f)), 0, 3);
 			}
 		curBlock = flClampi((int) std::round(paramVal(BLOCK_SELECTOR_PARAM)), 0, 15);
 		curLayer = flClampi((int) std::round(paramVal(LAYER_SELECTOR_PARAM)), 0, 15);
@@ -691,6 +751,42 @@ struct FutureLights : Module {
 		}
 	}
 
+	// ---- Drum kit templates (context menu, history-wrapped by widget) ----
+	void loadDrumTemplate(int kind) {
+		for (int l = 0; l < 4; l++)
+			std::memset(blocks[curBlock].score[l], 0, sizeof(blocks[curBlock].score[l]));
+		auto note = [&](int layer, int step, int row, int lvl) {
+			blocks[curBlock].score[layer][flClampi(step, 0, 15)][flClampi(row, 0, 15)] = (int8_t) lvl;
+		};
+		for (int l = 0; l < 4; l++) {
+			layerSet[l].outputMode = 1; // Drum
+			layerSet[l].chokeGroup = (l >= 2) ? 1 : 0;
+			params[MUTE_1_PARAM + l].setValue(0.f);
+		}
+		if (kind == 0) { // House Kit
+			for (int s : {0, 4, 8, 12}) note(0, s, 0, 1);          // kick four-on-floor
+			for (int s : {4, 12}) note(1, s, 4, 3);                 // snare beats, accented
+			for (int s = 0; s < 16; s += 2) note(2, s, 8, 1);       // closed hats 8ths
+			for (int s : {2, 6, 10, 14}) note(2, s, 8, 3);          // offbeat hat accents
+			note(3, 14, 8, 1);                                      // open hat
+		} else if (kind == 1) { // Breakbeat Kit
+			for (int s : {0, 6, 10}) note(0, s, 0, 1);
+			for (int s : {4, 12}) note(1, s, 4, 3);
+			note(1, 14, 4, 2);                                      // ghost snare
+			for (int s = 0; s < 16; s++) note(2, s, 8, 1);          // hats 16ths
+			for (int s : {0, 4, 8, 12}) note(2, s, 8, 3);
+			note(3, 6, 8, 1);
+		} else { // Minimal Kit
+			for (int s : {0, 8}) note(0, s, 0, 1);
+			for (int s : {4, 12}) note(1, s, 4, 1);
+			for (int s : {0, 4, 8, 12}) note(2, s, 8, 2);           // ghost hats on beats
+			for (int s : {2, 6, 10, 14}) note(2, s, 8, 1);
+			note(3, 6, 8, 1);
+		}
+		loadPool();
+		snapshotPool();
+	}
+
 	// ---- Playback engine ----
 	float layerStepSamples(int layer, double baseStepSec, float sr) {
 		static const int vals[4] = {1, 2, 4, 8};
@@ -698,7 +794,18 @@ struct FutureLights : Module {
 		return (float) (baseStepSec * (4.0 / (double) v) * sr);
 	}
 	int gateSamplesFor(int layer, float sr) {
+		if (layerSet[layer].outputMode == 1)
+			return std::max(1, (int) std::round(0.010f * sr)); // Drum mode: fixed 10 ms trigger
 		return std::max(1, (int) std::round(layerSet[layer].gateMs / 1000.f * sr));
+	}
+	void applyChoke(int srcLayer) {
+		int g = layerSet[srcLayer].chokeGroup;
+		if (g <= 0) return;
+		for (int m = 0; m < 16; m++) {
+			if (m == srcLayer || layerSet[m].chokeGroup != g) continue;
+			lstate[m].gateRemain = 0;
+			for (auto& pn : polyNotes) if (pn.active && pn.layer == m) pn.active = false;
+		}
 	}
 	void polyOnset(int layer, float pitchV, int gateSamples) {
 		int slot = -1;
@@ -715,21 +822,23 @@ struct FutureLights : Module {
 		polyNotes[slot].remain = std::max(0, gateSamples);
 		polyNotes[slot].started = ++allocCounter;
 	}
-	void layerOnset(int layer, float pitchV, int gateSamples) {
+	void layerOnset(int layer, float pitchV, int gateSamples, float accentVolts = 6.f) {
 		LayerState& st = lstate[layer];
 		if (st.gateRemain <= 0 || pitchV > st.pitchV) st.pitchV = pitchV;
 		st.gateRemain = std::max(st.gateRemain, gateSamples);
+		st.accentVolts = accentVolts;
 		polyOnset(layer, pitchV, gateSamples);
+		applyChoke(layer);
 	}
 	void setPositionText(int layer, int step) {
 		positionText = string::f("Block %d Layer %d %s Step %d", curBlock + 1, layer + 1, flModeName(layer), step + 1);
 	}
 	int degreeFromPitchV(int layer, float volts) {
-		int midi = (int) std::round(volts * 12.f + 60.f) - transposeSemi() - layerSet[layer].octave * 12;
-		int off = midi - 60;
-		int best = 0, bestErr = 1000000;
+		volts = flSan(volts);
+		int best = 0;
+		float bestErr = 1e30f;
 		for (int d = 0; d < 16; d++) {
-			int err = std::abs(flDegreeSemi(scaleIdx(), d) - off);
+			float err = std::fabs(rowVolts(layer, d) - volts);
 			if (err < bestErr) { bestErr = err; best = d; }
 		}
 		return best;
@@ -741,21 +850,28 @@ struct FutureLights : Module {
 		if (layer < 7) {
 			const LayerSettings& ls = layerSet[layer];
 			if (st.stepPos < ls.loopStart - 1 || st.stepPos >= ls.loopEnd) st.stepPos = ls.loopStart - 1;
-			st.stepPos++;
+			int stepRead = flClampi(st.stepPos, 0, 15);
 			float highest = 0.f;
 			bool any = false;
+			float bestAccentVolts = 0.f;
 			for (int r = 0; r < 16; r++) {
-				if (!blocks[curBlock].score[layer][st.stepPos][r]) continue;
+				int lvl = blocks[curBlock].score[layer][stepRead][r];
+				if (lvl <= 0) continue;
 				float pv = rowVolts(layer, r);
 				if (!any || pv > highest) highest = pv;
 				any = true;
 				polyOnset(layer, pv, gateSamp);
+				float av = lvl == 3 ? 10.f : lvl == 2 ? 3.f : 6.f;
+				if (av > bestAccentVolts) bestAccentVolts = av;
 			}
 			if (any) {
 				st.pitchV = highest;
 				st.gateRemain = std::max(st.gateRemain, gateSamp);
+				st.accentVolts = bestAccentVolts;
+				applyChoke(layer);
 			}
-			setPositionText(layer, st.stepPos);
+			setPositionText(layer, stepRead);
+			st.stepPos++;
 		} else if (layer < 11) {
 			auto& pts = blocks[curBlock].randomPts[layer - 7];
 			if (pts.empty()) return;
@@ -797,6 +913,7 @@ struct FutureLights : Module {
 				}
 			}
 		}
+		st.swingFlip ^= 1;
 	}
 
 	void updateDrawRecording(float sr) {
@@ -866,6 +983,7 @@ struct FutureLights : Module {
 			bool sounding = active || st.pushLatched;
 			if (sounding) {
 				st.pitchV = st.pushPitchV;
+				st.accentVolts = 6.f;
 				st.gateRemain = 1;
 				st.pushEvolve = std::min(10.f, st.pushEvolve + 10.f / (4.f * std::max(sr, 1.f)));
 				bool found = false;
@@ -950,6 +1068,9 @@ struct FutureLights : Module {
 				}
 				if (layer == 14 || layer == 15) continue; // Push/Solo handled per-sample below
 				float stepSamp = layerStepSamples(layer, baseStepSec, sr);
+				float swingS = flClampf(paramVal(SWING_KNOB_PARAM), 0.f, 75.f) / 100.f;
+				if (swingS > 0.f)
+					stepSamp *= (lstate[layer].swingFlip ? (1.f - swingS) : (1.f + swingS));
 				lstate[layer].stepAcc += 1.f;
 				while (lstate[layer].stepAcc >= stepSamp) {
 					lstate[layer].stepAcc -= stepSamp;
@@ -972,8 +1093,11 @@ struct FutureLights : Module {
 		// Outputs
 		for (int layer = 0; layer < 16; layer++) {
 			bool muted = paramVal(MUTE_1_PARAM + layer) > 0.5f;
-			outputs[LAYER1_PITCH_OUTPUT + layer].setVoltage(flSan(lstate[layer].pitchV));
+			bool drumHold = layerSet[layer].outputMode == 1 && layer < 14;
+			outputs[LAYER1_PITCH_OUTPUT + layer].setVoltage(flSan(drumHold ? rowVolts(layer, 0) : lstate[layer].pitchV));
 			outputs[LAYER1_GATE_OUTPUT + layer].setVoltage((run && !muted && lstate[layer].gateRemain > 0) ? 10.f : 0.f);
+			outputs[LAYER1_ACCENT_OUTPUT + layer].setVoltage((run && !muted && lstate[layer].gateRemain > 0)
+				? flClampf(flSan(lstate[layer].accentVolts), 0.f, 10.f) : 0.f);
 		}
 		for (int i = 0; i < 16; i++) {
 			outputs[POLY_PITCH_OUTPUT].setChannels(16);
@@ -1006,17 +1130,26 @@ static std::string flPoolDisplay(FutureLights* m, int field, float v) {
 		}
 		case FL_LOOPSTART: return string::f("Loop start step %d", flClampi((int) std::round(v), 0, 15) + 1);
 		case FL_LOOPEND: return string::f("Loop end step %d", flClampi((int) std::round(v), 1, 16));
-		case FL_ROWDEG: return flNoteName(m->rowMidi(m->curLayer, flClampi((int) std::round(v), 0, 15)));
+		case FL_ROWDEG: return m->rowName(m->curLayer, flClampi((int) std::round(v), 0, 15));
 		case FL_COL: return string::f("Column %d", flClampi((int) std::round(v), 0, 15) + 1);
 		case FL_STEP: return string::f("Step %d", flClampi((int) std::round(v), 0, 15) + 1);
 		case FL_DURATION: return string::f("%d steps", flClampi((int) std::round(v), 1, 16));
 		case FL_POINTIDX: return string::f("Point %d", flClampi((int) std::round(v), 0, 63) + 1);
 		case FL_EVENTIDX: return string::f("Event %d", flClampi((int) std::round(v), 0, 63) + 1);
 		case FL_ENTRYCOL: return string::f("Column %d (%s)", flClampi((int) std::round(v), 0, 15) + 1,
-			flNoteName(m->rowMidi(13, flClampi((int) std::round(v), 0, 15))).c_str());
+			m->rowName(13, flClampi((int) std::round(v), 0, 15)).c_str());
 		case FL_ENTRYROW: {
 			int e = flClampi((int) std::round(v), 0, 16);
-			return e == 0 ? "Off" : string::f("Entry row %d (%s)", e, flNoteName(m->rowMidi(13, e - 1)).c_str());
+			return e == 0 ? "Off" : string::f("Entry row %d (%s)", e, m->rowName(13, e - 1).c_str());
+		}
+		case FL_CHOK: {
+			int g = flClampi((int) std::round(v), 0, 3);
+			return g == 0 ? "None" : string::f("Group %d", g);
+		}
+		case FL_OUTPUTMODE: return v > 0.5f ? "Drum" : "Pitch/Gate";
+		case FL_NOTEVAL: {
+			static const char* names[4] = {"Off", "On", "Ghost", "Accent"};
+			return names[flClampi((int) std::round(v), 0, 3)];
 		}
 		default: return string::f("%.0f", (double) v);
 	}
@@ -1045,7 +1178,11 @@ std::string FLPoolSwitchQuantity::getDisplayValueString() {
 	if (!m) return "Not applicable";
 	int f = m->poolField(m->curLayer, m->curSection, 2, 1);
 	if (f == FL_NONE) return "Not applicable";
-	return getValue() > 0.5f ? "On" : "Off";
+	return flPoolDisplay(m, f, getValue());
+}
+void FLPoolSwitchQuantity::setDisplayValueString(std::string s) {
+	float v = 0.f;
+	if (flParseFloat(s, &v)) setValue(flClampf(v, minValue, maxValue));
 }
 
 std::string FLStepColQuantity::getDisplayValueString() {
@@ -1056,7 +1193,7 @@ std::string FLStepColQuantity::getDisplayValueString() {
 	if (l < 7) return string::f("Step %d", v + 1);
 	if (l < 11) return string::f("Point %d", v + 1);
 	if (l < 13) return string::f("Event %d", v + 1);
-	if (l == 13) return string::f("Column %d (%s)", v + 1, flNoteName(m->rowMidi(13, flClampi(v, 0, 15))).c_str());
+	if (l == 13) return string::f("Column %d (%s)", v + 1, m->rowName(13, flClampi(v, 0, 15)).c_str());
 	return "Not applicable";
 }
 std::string FLRowQuantity::getDisplayValueString() {
@@ -1064,17 +1201,17 @@ std::string FLRowQuantity::getDisplayValueString() {
 	if (!m) return "";
 	int v = (int) std::round(flSan(getValue()));
 	if (paramId == FutureLights::PUSH_PITCH_SELECTOR_PARAM)
-		return string::f("Push pitch %s", flNoteName(m->rowMidi(14, flClampi(v, 0, 15))).c_str());
+		return string::f("Push pitch %s", m->rowName(14, flClampi(v, 0, 15)).c_str());
 	if (paramId == FutureLights::SOLO_PITCH_SELECTOR_PARAM)
-		return string::f("Solo pitch %s", flNoteName(m->rowMidi(15, flClampi(v, 0, 15))).c_str());
+		return string::f("Solo pitch %s", m->rowName(15, flClampi(v, 0, 15)).c_str());
 	int l = m->curLayer;
 	if (l == 13) {
 		int e = flClampi(v, 0, 16);
-		return e == 0 ? "Entry Off" : string::f("Entry row %d (%s)", e, flNoteName(m->rowMidi(13, e - 1)).c_str());
+		return e == 0 ? "Entry Off" : string::f("Entry row %d (%s)", e, m->rowName(13, e - 1).c_str());
 	}
 	if (l >= 14) return "Not applicable";
 	int deg = flClampi(v, 0, 15);
-	return string::f("Row %d: %s", deg + 1, flNoteName(m->rowMidi(l, deg)).c_str());
+	return string::f("Row %d: %s", deg + 1, m->rowName(l, deg).c_str());
 }
 std::string FLPositionQuantity::getDisplayValueString() {
 	auto* m = dynamic_cast<FutureLights*>(module);
@@ -1110,6 +1247,7 @@ struct FutureLightsWidget : ModuleWidget {
 		addParam(createParamCentered<RoundBlackSnapKnob>(Vec(230.f, 38.f), module, FutureLights::TRANSPOSE_KNOB_PARAM));
 		addParam(createParamCentered<RoundBlackSnapKnob>(Vec(300.f, 38.f), module, FutureLights::BLOCK_SELECTOR_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(Vec(360.f, 38.f), module, FutureLights::POSITION_STATUS_PARAM));
+		addParam(createParamCentered<RoundBlackKnob>(Vec(430.f, 38.f), module, FutureLights::SWING_KNOB_PARAM));
 
 		// Editor selectors y=82
 		addParam(createParamCentered<RoundBlackSnapKnob>(Vec(60.f, 82.f), module, FutureLights::LAYER_SELECTOR_PARAM));
@@ -1128,7 +1266,7 @@ struct FutureLightsWidget : ModuleWidget {
 		addParam(createParamCentered<RoundBlackSnapKnob>(Vec(55.f, 125.f), module, FutureLights::EDITOR_SELECT_1_PARAM));
 		addParam(createParamCentered<RoundBlackSnapKnob>(Vec(108.f, 125.f), module, FutureLights::EDITOR_SELECT_2_PARAM));
 		addParam(createParamCentered<RoundBlackSnapKnob>(Vec(161.f, 125.f), module, FutureLights::EDITOR_SELECT_3_PARAM));
-		addParam(createParamCentered<CKSS>(Vec(214.f, 125.f), module, FutureLights::EDITOR_SWITCH_1_PARAM));
+		addParam(createParamCentered<RoundBlackSnapKnob>(Vec(214.f, 125.f), module, FutureLights::EDITOR_SWITCH_1_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(Vec(267.f, 125.f), module, FutureLights::EDITOR_KNOB_1_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(Vec(320.f, 125.f), module, FutureLights::EDITOR_KNOB_2_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(Vec(373.f, 125.f), module, FutureLights::EDITOR_KNOB_3_PARAM));
@@ -1154,6 +1292,10 @@ struct FutureLightsWidget : ModuleWidget {
 		addInput(createInputCentered<PJ301MPort>(Vec(430.f, 205.f), module, FutureLights::CLOCK_INPUT));
 		addInput(createInputCentered<PJ301MPort>(Vec(465.f, 205.f), module, FutureLights::BLOCK_CV_INPUT));
 		addParam(createParamCentered<CKSS>(Vec(650.f, 205.f), module, FutureLights::DRAW2_RECORD_PARAM));
+
+		// Layer accent outputs y=255
+		for (int i = 0; i < 16; i++)
+			addOutput(createOutputCentered<PJ301MPort>(Vec(30.f + (float) i * 34.f, 255.f), module, FutureLights::LAYER1_ACCENT_OUTPUT + i));
 
 		// Layer pitch outputs y=285
 		for (int i = 0; i < 16; i++)
@@ -1215,6 +1357,26 @@ struct FutureLightsWidget : ModuleWidget {
 				std::lock_guard<std::recursive_mutex> l(m->dataMutex);
 				m->resetAllBlocks();
 			});
+		}));
+		menu->addChild(createSubmenuItem("Load Drum Kit Template", "", [=](Menu* sub) {
+			sub->addChild(createMenuItem("House Kit", "", [=]() {
+				flWithHistory(m, [=]() {
+					std::lock_guard<std::recursive_mutex> l(m->dataMutex);
+					m->loadDrumTemplate(0);
+				});
+			}));
+			sub->addChild(createMenuItem("Breakbeat Kit", "", [=]() {
+				flWithHistory(m, [=]() {
+					std::lock_guard<std::recursive_mutex> l(m->dataMutex);
+					m->loadDrumTemplate(1);
+				});
+			}));
+			sub->addChild(createMenuItem("Minimal Kit", "", [=]() {
+				flWithHistory(m, [=]() {
+					std::lock_guard<std::recursive_mutex> l(m->dataMutex);
+					m->loadDrumTemplate(2);
+				});
+			}));
 		}));
 		if (m->curLayer >= 7 && m->curLayer < 11) {
 			menu->addChild(createSubmenuItem("Rotate Shape", "", [=](Menu* sub) {

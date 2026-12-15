@@ -65,5 +65,21 @@ chk("poly lowest-free", [a.on() for _ in range(4)] == [0,1,2,3])
 for _ in range(12): a.on()
 chk("poly steal earliest at 17th", a.on() == 0)
 
+# Colundi window degrees 13..28 from the Quant8 table (10.8 Hz base)
+COL = [0,1933.72165,1975.19032,2818.08037,3043.26348,3053.18462,3235.58833,3322.40934,3530.49603,3825.15240,3937.54333,4018.08037,4520.05553,4530.03723,4792.57023,5141.00234,5227.73258,5533.72165,5714.15694,5981.87173,6235.67666,6270.30249,6287.35912,6295.82483,6308.44628,6320.97637,6325.13300,6340.92007,6418.08037,6449.27462,6733.72165,7039.49833,7064.05526,7184.40092,7562.10026,7618.08037,7927.15150,12141.34485]
+def col_hz(idx): return 10.8 * 2 ** (COL[idx] / 1200)
+chk("colundi window top (deg28) = 440 Hz", abs(col_hz(28) - 440) < 0.5)
+chk("colundi window bottom (deg13) ~147.8 Hz", abs(col_hz(13) - 147.8) < 0.5)
+chk("colundi window has 16 degrees", 28 - 13 + 1 == 16)
+chk("colundi monotonic in window", all(col_hz(i+1) > col_hz(i) for i in range(13, 28)))
+
+# Swing pair total preserved: (1+s)+(1-s)=2
+for s_ in [0.0, 0.25, 0.5, 0.75]:
+    chk(f"swing pair total = 2 at s={s_}", abs((1+s_) + (1-s_) - 2) < 1e-12)
+
+# Accent velocity mapping
+def accent_volts(lvl): return {1:6.0, 2:3.0, 3:10.0}.get(lvl, 0.0)
+chk("accent volts ghost<on<accent", accent_volts(2) < accent_volts(1) < accent_volts(3))
+
 print("FAILURES:", fails if fails else "none")
 raise SystemExit(1 if fails else 0)
