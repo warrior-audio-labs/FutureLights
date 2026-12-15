@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="243.8mm" height="128.5mm" viewBox="0 0 243.8 128.5">
+<rect width="243.8" height="128.5" fill="#1f2630"/>
+<rect x="0.3" y="0.3" width="243.2" height="127.9" fill="none" stroke="#4a5560"/>
+<text x="121.90" y="4.73" font-family="Arial, sans-serif" font-size="4" fill="#f0f0f0" text-anchor="middle" font-weight="bold">FutureLights</text>
+<text x="13.54" y="6.09" font-family="Arial, sans-serif" font-size="1.9" fill="#d7dde2" text-anchor="middle">Run</text>
+<text x="32.17" y="6.09" font-family="Arial, sans-serif" font-size="1.9" fill="#d7dde2" text-anchor="middle">BPM</text>
+<text x="54.18" y="6.09" font-family="Arial, sans-serif" font-size="1.9" fill="#d7dde2" text-anchor="middle">Scale</text>
+<text x="77.88" y="6.09" font-family="Arial, sans-serif" font-size="1.9" fill="#d7dde2" text-anchor="middle">Transp</text>
+<text x="101.58" y="6.09" font-family="Arial, sans-serif" font-size="1.9" fill="#d7dde2" text-anchor="middle">Block</text>
+<text x="121.90" y="6.09" font-family="Arial, sans-serif" font-size="1.9" fill="#d7dde2" text-anchor="middle">Position</text>
+<text x="20.32" y="20.97" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">Layer</text>
+<text x="47.41" y="20.97" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">Step/Col</text>
+<text x="74.49" y="20.97" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">Row</text>
+<text x="108.36" y="20.97" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">Section</text>
+<text x="142.22" y="20.97" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">Push Pitch</text>
+<text x="159.82" y="20.97" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">Push Hold</text>
+<text x="177.43" y="20.97" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">Solo Pitch</text>
+<text x="195.04" y="20.97" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">Solo Int</text>
+<text x="212.65" y="20.97" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">Solo Hold</text>
+<text x="18.62" y="35.51" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">Sel 1</text>
+<text x="36.57" y="35.51" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">Sel 2</text>
+<text x="54.52" y="35.51" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">Sel 3</text>
+<text x="72.46" y="35.51" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">Sw</text>
+<text x="90.41" y="35.51" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">K1</text>
+<text x="108.36" y="35.51" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">K2</text>
+<text x="126.30" y="35.51" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">K3</text>
+<text x="144.25" y="35.51" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">K4</text>
+<text x="162.19" y="35.51" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">K5</text>
+<text x="180.14" y="35.51" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">K6</text>
+<text x="198.09" y="35.51" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">K7</text>
+<text x="11.85" y="51.40" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">1</text>
+<text x="25.40" y="51.40" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">2</text>
+<text x="38.94" y="51.40" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">3</text>
+<text x="52.48" y="51.40" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">4</text>
+<text x="66.03" y="51.40" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">5</text>
+<text x="79.57" y="51.40" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">6</text>
+<text x="93.12" y="51.40" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">7</text>
+<text x="106.66" y="51.40" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">8</text>
+<text x="120.21" y="51.40" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">9</text>
+<text x="133.75" y="51.40" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">10</text>
+<text x="147.30" y="51.40" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">11</text>
+<text x="160.84" y="51.40" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">12</text>
+<text x="174.38" y="51.40" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">13</text>
+<text x="187.93" y="51.40" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">14</text>
+<text x="201.47" y="51.40" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">15</text>
+<text x="215.02" y="51.40" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">16</text>
+<text x="231.95" y="51.40" font-family="Arial, sans-serif" font-size="1.8" fill="#d7dde2" text-anchor="middle">Rec1</text>
+<text x="20.32" y="77.10" font-family="Arial, sans-serif" font-size="1.7" fill="#d7dde2" text-anchor="middle">Draw1 P</text>
+<text x="32.17" y="77.10" font-family="Arial, sans-serif" font-size="1.7" fill="#d7dde2" text-anchor="middle">G</text>
+<text x="47.41" y="77.10" font-family="Arial, sans-serif" font-size="1.7" fill="#d7dde2" text-anchor="middle">Draw2 P</text>
+<text x="59.26" y="77.10" font-family="Arial, sans-serif" font-size="1.7" fill="#d7dde2" text-anchor="middle">G</text>
+<text x="77.88" y="77.10" font-family="Arial, sans-serif" font-size="1.7" fill="#d7dde2" text-anchor="middle">Push P</text>
+<text x="89.73" y="77.10" font-family="Arial, sans-serif" font-size="1.7" fill="#d7dde2" text-anchor="middle">G</text>
+<text x="108.36" y="77.10" font-family="Arial, sans-serif" font-size="1.7" fill="#d7dde2" text-anchor="middle">Solo P</text>
+<text x="120.21" y="77.10" font-family="Arial, sans-serif" font-size="1.7" fill="#d7dde2" text-anchor="middle">G</text>
+<text x="145.60" y="77.10" font-family="Arial, sans-serif" font-size="1.7" fill="#d7dde2" text-anchor="middle">Clock</text>
+<text x="157.45" y="77.10" font-family="Arial, sans-serif" font-size="1.7" fill="#d7dde2" text-anchor="middle">BlockCV</text>
+<text x="220.10" y="77.10" font-family="Arial, sans-serif" font-size="1.7" fill="#d7dde2" text-anchor="middle">Rec2</text>
+<text x="10.16" y="93.33" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">P1</text>
+<text x="21.67" y="93.33" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">P2</text>
+<text x="33.18" y="93.33" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">P3</text>
+<text x="44.70" y="93.33" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">P4</text>
+<text x="56.21" y="93.33" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">P5</text>
+<text x="67.72" y="93.33" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">P6</text>
+<text x="79.24" y="93.33" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">P7</text>
+<text x="90.75" y="93.33" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">P8</text>
+<text x="102.26" y="93.33" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">P9</text>
+<text x="113.77" y="93.33" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">P10</text>
+<text x="125.29" y="93.33" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">P11</text>
+<text x="136.80" y="93.33" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">P12</text>
+<text x="148.31" y="93.33" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">P13</text>
+<text x="159.82" y="93.33" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">P14</text>
+<text x="171.34" y="93.33" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">P15</text>
+<text x="182.85" y="93.33" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">P16</text>
+<text x="203.17" y="93.33" font-family="Arial, sans-serif" font-size="1.7" fill="#d7dde2" text-anchor="middle">PolyP</text>
+<text x="10.16" y="108.55" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">G1</text>
+<text x="21.67" y="108.55" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">G2</text>
+<text x="33.18" y="108.55" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">G3</text>
+<text x="44.70" y="108.55" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">G4</text>
+<text x="56.21" y="108.55" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">G5</text>
+<text x="67.72" y="108.55" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">G6</text>
+<text x="79.24" y="108.55" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">G7</text>
+<text x="90.75" y="108.55" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">G8</text>
+<text x="102.26" y="108.55" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">G9</text>
+<text x="113.77" y="108.55" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">G10</text>
+<text x="125.29" y="108.55" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">G11</text>
+<text x="136.80" y="108.55" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">G12</text>
+<text x="148.31" y="108.55" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">G13</text>
+<text x="159.82" y="108.55" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">G14</text>
+<text x="171.34" y="108.55" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">G15</text>
+<text x="182.85" y="108.55" font-family="Arial, sans-serif" font-size="1.6" fill="#d7dde2" text-anchor="middle">G16</text>
+<text x="203.17" y="108.55" font-family="Arial, sans-serif" font-size="1.7" fill="#d7dde2" text-anchor="middle">PolyG</text>
+<text x="218.40" y="108.55" font-family="Arial, sans-serif" font-size="1.7" fill="#d7dde2" text-anchor="middle">Evol</text>
+</svg>

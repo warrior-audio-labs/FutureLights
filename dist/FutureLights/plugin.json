@@ -1,0 +1,26 @@
+{
+  "slug": "FutureLights",
+  "name": "FutureLights",
+  "version": "2.0.0",
+  "license": "GPL-3.0-or-later",
+  "brand": "Warrior Audio Labs",
+  "author": "Warrior Audio Labs",
+  "authorEmail": "",
+  "authorUrl": "https://github.com/warrior-audio-labs",
+  "pluginUrl": "https://github.com/warrior-audio-labs/FutureLights",
+  "manualUrl": "https://github.com/warrior-audio-labs/FutureLights",
+  "sourceUrl": "https://github.com/warrior-audio-labs/FutureLights",
+  "donateUrl": "",
+  "changelogUrl": "",
+  "modules": [
+    {
+      "slug": "FutureLights",
+      "name": "FutureLights",
+      "description": "Accessible sixteen-layer matrix-loop sequencer with score, random, draw, bounce, push, and solo performance modes over sixteen switchable blocks, for RackAccess.",
+      "tags": [
+        "Sequencer",
+        "Utility"
+      ]
+    }
+  ]
+}
