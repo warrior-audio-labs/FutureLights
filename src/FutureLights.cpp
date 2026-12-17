@@ -91,15 +91,18 @@ enum PoolField {
 
 struct FLPoolKnobQuantity : ParamQuantity {
 	int slot = 1;
+	std::string getLabel() override;
 	std::string getDisplayValueString() override;
 };
 struct FLPoolSelectQuantity : ParamQuantity {
 	int slot = 1;
+	std::string getLabel() override;
 	std::string getDisplayValueString() override;
 	void setDisplayValueString(std::string s) override;
 	float maxValueFor() { return 0.f; }
 };
 struct FLPoolSwitchQuantity : ParamQuantity {
+	std::string getLabel() override;
 	std::string getDisplayValueString() override;
 	void setDisplayValueString(std::string s) override;
 };
@@ -1155,6 +1158,49 @@ static std::string flPoolDisplay(FutureLights* m, int field, float v) {
 	}
 }
 
+static std::string flPoolFieldLabel(int field, int kind, int slot) {
+	switch (field) {
+		case FL_GATE_MS: return "Gate length milliseconds";
+		case FL_LOOPSPEED: return "Loop speed";
+		case FL_OCTAVE: return "Octave";
+		case FL_LOOPSTART: return "Loop start";
+		case FL_LOOPEND: return "Loop end";
+		case FL_OUTPUTMODE: return "Output mode";
+		case FL_CHOK: return "Choke group";
+		case FL_NOTEVAL: return "Note length value";
+		case FL_POINTIDX: return "Point index";
+		case FL_ROWDEG: return "Row degree";
+		case FL_COL: return "Column";
+		case FL_EVENTIDX: return "Event index";
+		case FL_STEP: return "Step";
+		case FL_DURATION: return "Duration";
+		case FL_ENTRYCOL: return "Entry column";
+		case FL_ENTRYROW: return "Entry row";
+		case FL_NOTEONOFF: return "Note on off";
+		default: break;
+	}
+	if (kind == 1) return string::f("Editor selector %d (not applicable)", slot);
+	if (kind == 2) return "Editor switch (not applicable)";
+	return string::f("Editor control %d (not applicable)", slot);
+}
+std::string FLPoolKnobQuantity::getLabel() {
+	auto* m = dynamic_cast<FutureLights*>(module);
+	if (!m) return string::f("Editor control %d", slot);
+	int f = m->poolField(m->curLayer, m->curSection, 0, slot);
+	return flPoolFieldLabel(f, 0, slot);
+}
+std::string FLPoolSelectQuantity::getLabel() {
+	auto* m = dynamic_cast<FutureLights*>(module);
+	if (!m) return string::f("Editor selector %d", slot);
+	int f = m->poolField(m->curLayer, m->curSection, 1, slot);
+	return flPoolFieldLabel(f, 1, slot);
+}
+std::string FLPoolSwitchQuantity::getLabel() {
+	auto* m = dynamic_cast<FutureLights*>(module);
+	if (!m) return "Editor switch";
+	int f = m->poolField(m->curLayer, m->curSection, 2, 1);
+	return flPoolFieldLabel(f, 2, 1);
+}
 std::string FLPoolKnobQuantity::getDisplayValueString() {
 	auto* m = dynamic_cast<FutureLights*>(module);
 	if (!m) return "Not applicable";
