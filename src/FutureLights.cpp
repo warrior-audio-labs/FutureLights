@@ -296,6 +296,7 @@ struct FutureLights : Module {
 		config(PARAMS_LEN, INPUTS_LEN, OUTPUTS_LEN, LIGHTS_LEN);
 		configSwitch(RUN_SWITCH_PARAM, 0.f, 1.f, 1.f, "Run", {"Off", "On"});
 		configParam(BPM_KNOB_PARAM, 40.f, 240.f, 75.f, "BPM", " BPM");
+		configParam(SWING_KNOB_PARAM, 0.f, 75.f, 0.f, "Swing", "%");
 		{
 			std::vector<std::string> labels;
 			for (auto& s : FL_SCALES) labels.push_back(s.name);
@@ -367,7 +368,6 @@ struct FutureLights : Module {
 		configOutput(PUSH_EVOLVE_OUTPUT, "Push Evolve CV Output");
 		for (int i = 0; i < 16; i++)
 			configOutput(LAYER1_ACCENT_OUTPUT + i, string::f("Layer %d Accent Output", i + 1));
-		configParam(SWING_KNOB_PARAM, 0.f, 75.f, 0.f, "Swing", "%");
 
 		for (int l = 0; l < 16; l++) {
 			layerSet[l] = LayerSettings();
@@ -1325,6 +1325,7 @@ struct FutureLightsWidget : ModuleWidget {
 		for (int i = 0; i < 16; i++)
 			addParam(createParamCentered<CKSS>(Vec(35.f + (float) i * 40.f, 168.f), module, FutureLights::MUTE_1_PARAM + i));
 		addParam(createParamCentered<CKSS>(Vec(685.f, 168.f), module, FutureLights::DRAW1_RECORD_PARAM));
+		addParam(createParamCentered<CKSS>(Vec(650.f, 205.f), module, FutureLights::DRAW2_RECORD_PARAM));
 
 		// Performance / clock inputs y=205
 		addInput(createInputCentered<PJ301MPort>(Vec(60.f, 205.f), module, FutureLights::DRAW1_PITCH_INPUT));
@@ -1337,7 +1338,6 @@ struct FutureLightsWidget : ModuleWidget {
 		addInput(createInputCentered<PJ301MPort>(Vec(355.f, 205.f), module, FutureLights::SOLO_GATE_INPUT));
 		addInput(createInputCentered<PJ301MPort>(Vec(430.f, 205.f), module, FutureLights::CLOCK_INPUT));
 		addInput(createInputCentered<PJ301MPort>(Vec(465.f, 205.f), module, FutureLights::BLOCK_CV_INPUT));
-		addParam(createParamCentered<CKSS>(Vec(650.f, 205.f), module, FutureLights::DRAW2_RECORD_PARAM));
 
 		// Layer accent outputs y=255
 		for (int i = 0; i < 16; i++)
