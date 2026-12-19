@@ -310,7 +310,8 @@ struct FutureLights : Module {
 			for (int i = 1; i <= 16; i++) labels.push_back(string::f("Block %d", i));
 			configSwitch(BLOCK_SELECTOR_PARAM, 0.f, 15.f, 0.f, "Block", labels);
 		}
-		configParam<FLPositionQuantity>(POSITION_STATUS_PARAM, 0.f, 1.f, 0.f, "Playback Position");
+		configParam<FLPositionQuantity>(POSITION_STATUS_PARAM, 0.f, 0.f, 0.f, "Playback Position");
+		paramQuantities[POSITION_STATUS_PARAM]->snapEnabled = true;
 		{
 			std::vector<std::string> labels;
 			for (int i = 0; i < 16; i++) labels.push_back(string::f("Layer %d %s", i + 1, flModeName(i)));
@@ -834,7 +835,8 @@ struct FutureLights : Module {
 		applyChoke(layer);
 	}
 	void setPositionText(int layer, int step) {
-		positionText = string::f("Block %d Layer %d %s Step %d", curBlock + 1, layer + 1, flModeName(layer), step + 1);
+		(void)step;
+		positionText = string::f("Block %d, selected layer %d %s", curBlock + 1, layer + 1, flModeName(layer));
 	}
 	int degreeFromPitchV(int layer, float volts) {
 		volts = flSan(volts);
