@@ -1,4 +1,5 @@
 #include "plugin.hpp"
+#include "SessionLightsExpanderMessage.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -374,9 +375,18 @@ struct FutureLights : Module {
 			layerSet[l] = LayerSettings();
 			if (l == 13) layerSet[l].loopSpeedIdx = 3; // Bounce default 32nds (manual)
 		}
+		rightExpander.producerMessage = new SessionLightsMsg();
+		rightExpander.consumerMessage = new SessionLightsMsg();
 		resetLayerStates();
 		loadPool();
 		snapshotPool();
+	}
+
+	~FutureLights() {
+		delete reinterpret_cast<SessionLightsMsg*>(rightExpander.producerMessage);
+		delete reinterpret_cast<SessionLightsMsg*>(rightExpander.consumerMessage);
+		rightExpander.producerMessage = nullptr;
+		rightExpander.consumerMessage = nullptr;
 	}
 
 	void resetLayerStates() {
@@ -1111,6 +1121,35 @@ struct FutureLights : Module {
 			outputs[POLY_GATE_OUTPUT].setVoltage((run && polyNotes[i].active && polyNotes[i].remain > 0) ? 10.f : 0.f, i);
 		}
 		outputs[PUSH_EVOLVE_OUTPUT].setVoltage(flClampf(lstate[14].pushEvolve, 0.f, 10.f));
+
+		// SessionLights expander link (right side)
+		{
+			Module* exp = rightExpander.module;
+			if (exp && exp->model && exp->model->slug == std::string("SessionLights")) {
+				auto* inMsg = reinterpret_cast<const SessionLightsMsg*>(rightExpander.consumerMessage);
+				if (inMsg && inMsg->magic == SL_MSG_MAGIC && inMsg->version == SL_MSG_VERSION && inMsg->hasBlockRequest) {
+					int req = flClampi(inMsg->requestedBlock, 0, 15);
+					if (req != curBlock) {
+						curBlock = req;
+						params[BLOCK_SELECTOR_PARAM].setValue((float) curBlock);
+						resetLayerStates();
+					}
+				}
+				auto* outMsg = reinterpret_cast<SessionLightsMsg*>(rightExpander.producerMessage);
+				if (outMsg) {
+					outMsg->magic = SL_MSG_MAGIC;
+					outMsg->version = SL_MSG_VERSION;
+					outMsg->clockPresent = true;
+					outMsg->clockPulse = clockEdge;
+					outMsg->running = run;
+					outMsg->currentBlock = flClampi(curBlock, 0, 15);
+					outMsg->hasBlockRequest = false;
+					outMsg->requestedBlock = flClampi(curBlock, 0, 15);
+				}
+				rightExpander.messageFlipRequested = true;
+			}
+		}
+
 		if (!run) {
 			positionText = "Stopped";
 		}
@@ -1118,7 +1157,7 @@ struct FutureLights : Module {
 };
 
 static std::string flPoolDisplay(FutureLights* m, int field, float v) {
-	if (!m || field == FL_NONE) return "Not applicable";
+	if (!m || field == FL_NONE) return "Unused";
 	switch (field) {
 		case FL_GATE_MS: {
 			float ms = FutureLights::fracToGateMs(v);
@@ -1181,9 +1220,9 @@ static std::string flPoolFieldLabel(int field, int kind, int slot) {
 		case FL_NOTEONOFF: return "Note on off";
 		default: break;
 	}
-	if (kind == 1) return string::f("Editor selector %d (not applicable)", slot);
-	if (kind == 2) return "Editor switch (not applicable)";
-	return string::f("Editor control %d (not applicable)", slot);
+	if (kind == 1) return string::f("Editor selector %d (Unused)", slot);
+	if (kind == 2) return "Editor switch (Unused)";
+	return string::f("Editor control %d (Unused)", slot);
 }
 std::string FLPoolKnobQuantity::getLabel() {
 	auto* m = dynamic_cast<FutureLights*>(module);
@@ -1205,16 +1244,16 @@ std::string FLPoolSwitchQuantity::getLabel() {
 }
 std::string FLPoolKnobQuantity::getDisplayValueString() {
 	auto* m = dynamic_cast<FutureLights*>(module);
-	if (!m) return "Not applicable";
+	if (!m) return "Unused";
 	int f = m->poolField(m->curLayer, m->curSection, 0, slot);
-	if (f == FL_NONE) return "Not applicable";
+	if (f == FL_NONE) return "Unused";
 	return flPoolDisplay(m, f, getValue());
 }
 std::string FLPoolSelectQuantity::getDisplayValueString() {
 	auto* m = dynamic_cast<FutureLights*>(module);
-	if (!m) return "Not applicable";
+	if (!m) return "Unused";
 	int f = m->poolField(m->curLayer, m->curSection, 1, slot);
-	if (f == FL_NONE) return "Not applicable";
+	if (f == FL_NONE) return "Unused";
 	return flPoolDisplay(m, f, getValue());
 }
 void FLPoolSelectQuantity::setDisplayValueString(std::string s) {
@@ -1223,9 +1262,9 @@ void FLPoolSelectQuantity::setDisplayValueString(std::string s) {
 }
 std::string FLPoolSwitchQuantity::getDisplayValueString() {
 	auto* m = dynamic_cast<FutureLights*>(module);
-	if (!m) return "Not applicable";
+	if (!m) return "Unused";
 	int f = m->poolField(m->curLayer, m->curSection, 2, 1);
-	if (f == FL_NONE) return "Not applicable";
+	if (f == FL_NONE) return "Unused";
 	return flPoolDisplay(m, f, getValue());
 }
 void FLPoolSwitchQuantity::setDisplayValueString(std::string s) {
@@ -1242,7 +1281,7 @@ std::string FLStepColQuantity::getDisplayValueString() {
 	if (l < 11) return string::f("Point %d", v + 1);
 	if (l < 13) return string::f("Event %d", v + 1);
 	if (l == 13) return string::f("Column %d (%s)", v + 1, m->rowName(13, flClampi(v, 0, 15)).c_str());
-	return "Not applicable";
+	return "Unused";
 }
 std::string FLRowQuantity::getDisplayValueString() {
 	auto* m = dynamic_cast<FutureLights*>(module);
@@ -1257,7 +1296,7 @@ std::string FLRowQuantity::getDisplayValueString() {
 		int e = flClampi(v, 0, 16);
 		return e == 0 ? "Entry Off" : string::f("Entry row %d (%s)", e, m->rowName(13, e - 1).c_str());
 	}
-	if (l >= 14) return "Not applicable";
+	if (l >= 14) return "Unused";
 	int deg = flClampi(v, 0, 15);
 	return string::f("Row %d: %s", deg + 1, m->rowName(l, deg).c_str());
 }
