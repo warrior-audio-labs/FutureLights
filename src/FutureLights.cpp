@@ -86,6 +86,7 @@ struct FutureLights;
 enum PoolField {
 	FL_NONE = -1, FL_GATE_MS, FL_LOOPSPEED, FL_OCTAVE, FL_LOOPSTART, FL_LOOPEND,
 	FL_OUTPUTMODE, FL_CHOK, FL_NOTEVAL,
+	FL_MINOCT, FL_MAXOCT,
 	FL_POINTIDX, FL_ROWDEG, FL_COL, FL_EVENTIDX, FL_STEP, FL_DURATION,
 	FL_ENTRYCOL, FL_ENTRYROW, FL_NOTEONOFF
 };
@@ -172,6 +173,8 @@ struct FutureLights : Module {
 		int loopEnd = 16;
 		int outputMode = 0; // 0 Pitch/Gate, 1 Drum (trigger gates, held tuning pitch)
 		int chokeGroup = 0; // 0 none, 1..3 choke groups
+		int minOctave = -2; // clamp output pitch range
+		int maxOctave = 2;
 	};
 	struct BlockData {
 		float tempo = 75.f;
@@ -235,12 +238,24 @@ struct FutureLights : Module {
 		return 60 + flDegreeSemi(scaleIdx(), degree) + oct * 12 + transposeSemi();
 	}
 	float rowVolts(int layer, int degree) {
+		float v;
 		if (isColundi()) {
 			int oct = (layer >= 0 && layer < 16) ? layerSet[layer].octave : 0;
 			float cents = FL_COLUNDI_CENTS[13 + flClampi(degree, 0, 15)];
-			return FL_COLUNDI_BASE_VOLTS + cents / 1200.f + (float) oct + (float) transposeSemi() / 12.f;
+			v = FL_COLUNDI_BASE_VOLTS + cents / 1200.f + (float) oct + (float) transposeSemi() / 12.f;
+		} else {
+			v = (float)(rowMidi(layer, degree) - 60) / 12.f;
 		}
-		return (float)(rowMidi(layer, degree) - 60) / 12.f;
+		if (layer >= 0 && layer < 16) {
+			int minO = flClampi(layerSet[layer].minOctave, -5, 5);
+			int maxO = flClampi(layerSet[layer].maxOctave, -5, 5);
+			if (maxO < minO) maxO = minO;
+			float t = (float) transposeSemi() / 12.f;
+			float lo = (float) minO + t;
+			float hi = (float) (maxO + 1) + t - (1.f / 120.f); // include up to top of max octave
+			v = flClampf(v, lo, hi);
+		}
+		return v;
 	}
 	std::string rowName(int layer, int degree) {
 		degree = flClampi(degree, 0, 15);
@@ -260,6 +275,8 @@ struct FutureLights : Module {
 			if (kind == 0 && slot == 1) return FL_GATE_MS;
 			if (kind == 0 && slot == 2) return layer < 7 ? FL_LOOPEND : FL_NONE;
 			if (kind == 0 && slot == 3) return FL_CHOK;
+			if (kind == 0 && slot == 4) return FL_MINOCT;
+			if (kind == 0 && slot == 5) return FL_MAXOCT;
 			if (kind == 2) return FL_OUTPUTMODE;
 			return FL_NONE;
 		}
@@ -333,7 +350,10 @@ struct FutureLights : Module {
 		configParam<FLPoolSwitchQuantity>(EDITOR_SWITCH_1_PARAM, 0.f, 3.f, 0.f, "Editor Switch");
 		getParamQuantity(EDITOR_SWITCH_1_PARAM)->snapEnabled = true;
 		for (int k = 1; k <= 7; k++) {
-			configParam<FLPoolKnobQuantity>(EDITOR_KNOB_1_PARAM + k - 1, 0.f, 16.f, 0.f, "Editor Control");
+			float minV = 0.f, maxV = 16.f, defV = 0.f;
+			if (k == 4 || k == 5) { minV = -5.f; maxV = 5.f; defV = (k == 4) ? -5.f : 5.f; }
+			configParam<FLPoolKnobQuantity>(EDITOR_KNOB_1_PARAM + k - 1, minV, maxV, defV, "Editor Control");
+			getParamQuantity(EDITOR_KNOB_1_PARAM + k - 1)->snapEnabled = true;
 			if (auto* q = dynamic_cast<FLPoolKnobQuantity*>(getParamQuantity(EDITOR_KNOB_1_PARAM + k - 1))) q->slot = k;
 		}
 		poolIds[0] = EDITOR_SELECT_1_PARAM; poolIds[1] = EDITOR_SELECT_2_PARAM; poolIds[2] = EDITOR_SELECT_3_PARAM;
@@ -408,6 +428,8 @@ struct FutureLights : Module {
 			params[poolParamId(0, 1)].setValue(gateMsToFrac(ls.gateMs));
 			params[poolParamId(0, 2)].setValue((float) ls.loopEnd);
 			params[poolParamId(0, 3)].setValue((float) ls.chokeGroup);
+			params[poolParamId(0, 4)].setValue((float) ls.minOctave);
+			params[poolParamId(0, 5)].setValue((float) ls.maxOctave);
 			params[EDITOR_SWITCH_1_PARAM].setValue((float) ls.outputMode);
 			return;
 		}
@@ -461,6 +483,10 @@ struct FutureLights : Module {
 			}
 			ls.gateMs = fracToGateMs(paramVal(poolParamId(0, 1)));
 			ls.chokeGroup = flClampi((int) std::round(paramVal(poolParamId(0, 3))), 0, 3);
+			ls.minOctave = flClampi((int) std::round(paramVal(poolParamId(0, 4))), -5, 5);
+			ls.maxOctave = flClampi((int) std::round(paramVal(poolParamId(0, 5))), -5, 5);
+			if (ls.maxOctave < ls.minOctave) ls.maxOctave = ls.minOctave;
+			ls.octave = flClampi(ls.octave, ls.minOctave, ls.maxOctave);
 			ls.outputMode = paramVal(EDITOR_SWITCH_1_PARAM) > 0.5f ? 1 : 0;
 			return;
 		}
@@ -597,6 +623,8 @@ struct FutureLights : Module {
 			json_object_set_new(o, "loopEnd", json_integer(layerSet[l].loopEnd));
 			json_object_set_new(o, "outputMode", json_integer(layerSet[l].outputMode));
 			json_object_set_new(o, "chokeGroup", json_integer(layerSet[l].chokeGroup));
+			json_object_set_new(o, "minOctave", json_integer(layerSet[l].minOctave));
+			json_object_set_new(o, "maxOctave", json_integer(layerSet[l].maxOctave));
 			json_array_append_new(lsJ, o);
 		}
 		json_object_set_new(rootJ, "layerSettings", lsJ);
@@ -699,6 +727,10 @@ struct FutureLights : Module {
 					? (float) layerSet[l].loopStart : flClampf(getF("loopEnd", 16.f), 1.f, 16.f);
 				layerSet[l].outputMode = getF("outputMode", 0.f) > 0.5f ? 1 : 0;
 				layerSet[l].chokeGroup = flClampi((int) std::round(getF("chokeGroup", 0.f)), 0, 3);
+				layerSet[l].minOctave = flClampi((int) std::round(getF("minOctave", -5.f)), -5, 5);
+				layerSet[l].maxOctave = flClampi((int) std::round(getF("maxOctave", 5.f)), -5, 5);
+				if (layerSet[l].maxOctave < layerSet[l].minOctave) layerSet[l].maxOctave = layerSet[l].minOctave;
+				layerSet[l].octave = flClampi(layerSet[l].octave, layerSet[l].minOctave, layerSet[l].maxOctave);
 			}
 		curBlock = flClampi((int) std::round(paramVal(BLOCK_SELECTOR_PARAM)), 0, 15);
 		curLayer = flClampi((int) std::round(paramVal(LAYER_SELECTOR_PARAM)), 0, 15);
@@ -1190,6 +1222,12 @@ static std::string flPoolDisplay(FutureLights* m, int field, float v) {
 			int g = flClampi((int) std::round(v), 0, 3);
 			return g == 0 ? "None" : string::f("Group %d", g);
 		}
+		case FL_MINOCT:
+		case FL_MAXOCT: {
+			int o = flClampi((int) std::round(v), -5, 5);
+			if (o == 0) return "0 octaves";
+			return string::f("%+d octave%s", o, std::abs(o) == 1 ? "" : "s");
+		}
 		case FL_OUTPUTMODE: return v > 0.5f ? "Drum" : "Pitch/Gate";
 		case FL_NOTEVAL: {
 			static const char* names[4] = {"Off", "On", "Ghost", "Accent"};
@@ -1208,6 +1246,8 @@ static std::string flPoolFieldLabel(int field, int kind, int slot) {
 		case FL_LOOPEND: return "Loop end";
 		case FL_OUTPUTMODE: return "Output mode";
 		case FL_CHOK: return "Choke group";
+		case FL_MINOCT: return "Minimum octave";
+		case FL_MAXOCT: return "Maximum octave";
 		case FL_NOTEVAL: return "Note length value";
 		case FL_POINTIDX: return "Point index";
 		case FL_ROWDEG: return "Row degree";
