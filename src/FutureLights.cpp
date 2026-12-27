@@ -9,6 +9,24 @@
 #include <string>
 #include <vector>
 
+// Standard module-menu shortcut fallback for keyboard/RackAccess users.
+// RackAccess normally handles Command+Enter (Control+Enter on macOS); if its
+// key hook is inactive or throws while building a menu, Rack's own key
+// dispatch reaches the module widget and opens the same context menu.
+static bool warriorIsModuleMenuKey(int key, int mods, int action) {
+	if (action != GLFW_PRESS || (key != GLFW_KEY_ENTER && key != GLFW_KEY_KP_ENTER))
+		return false;
+	int m = mods & RACK_MOD_MASK;
+	if (m == RACK_MOD_CTRL)
+		return true;
+#if defined ARCH_MAC
+	if (m == GLFW_MOD_CONTROL)
+		return true;
+#endif
+	return false;
+}
+
+
 // FutureLights (Warrior Audio Labs): accessible sixteen-layer
 // matrix-loop sequencer in the TENORI-ON tradition (sequencer
 // aspect only). Six fixed performance modes over 16 layers x
@@ -1435,7 +1453,25 @@ struct FutureLightsWidget : ModuleWidget {
 		addOutput(createOutputCentered<PJ301MPort>(Vec(645.f, 330.f), module, FutureLights::PUSH_EVOLVE_OUTPUT));
 	}
 
-	void appendContextMenu(Menu* menu) override {
+		void onSelectKey(const SelectKeyEvent& e) override {
+		if (warriorIsModuleMenuKey(e.key, e.mods, e.action)) {
+			createContextMenu();
+			e.consume(this);
+			return;
+		}
+		ModuleWidget::onSelectKey(e);
+	}
+	void onHoverKey(const HoverKeyEvent& e) override {
+		if (warriorIsModuleMenuKey(e.key, e.mods, e.action)) {
+			createContextMenu();
+			e.consume(this);
+			return;
+		}
+		ModuleWidget::onHoverKey(e);
+	}
+
+void appendContextMenu(Menu* menu) override {
+	try {
 		auto* m = dynamic_cast<FutureLights*>(module);
 		if (!m) return;
 		menu->addChild(new MenuSeparator);
@@ -1527,7 +1563,10 @@ struct FutureLightsWidget : ModuleWidget {
 				}));
 			}));
 		}
+		} catch (...) {
+		// Never throw into Rack menu building (RackAccess catches exceptions).
 	}
+}
 };
 
 Model* modelFutureLights = createModel<FutureLights, FutureLightsWidget>("FutureLights");
